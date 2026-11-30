@@ -4,7 +4,7 @@ import model.attributes.Price;
 import order.Order;
 
 public class CourierDelivery implements DeliveryStrategy {
-    private static final int MAX_WEIGHT_GRAMS = 20_000; // 20 кг
+    private static final int MAX_WEIGHT_GRAMS = 20_000;
     private static final int COST = 500;
 
     @Override
