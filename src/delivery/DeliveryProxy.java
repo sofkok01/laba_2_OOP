@@ -10,7 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 public class DeliveryProxy implements DeliveryStrategy {
-    private final DeliveryStrategy realStrategy;
+    private DeliveryStrategy realStrategy;
+    private int tariffVersion;
     private final Map<String, Price> cache;
     private final List<String> logs;
 
@@ -19,9 +20,23 @@ public class DeliveryProxy implements DeliveryStrategy {
             throw new IllegalArgumentException("Реальная стратегия доставки не может быть null");
         }
         this.realStrategy = realStrategy;
+        this.tariffVersion = 1;
         this.cache = new HashMap<>();
         this.logs = new ArrayList<>();
     }
+
+    public void setStrategy(DeliveryStrategy newStrategy) {
+        if (newStrategy == null) {
+            throw new IllegalArgumentException("Стратегия доставки не может быть null");
+        }
+        this.realStrategy = newStrategy;
+        this.tariffVersion++;
+        this.cache.clear();
+        logs.add(String.format("[Смена стратегии] активна '%s', версия тарифа %d, кеш инвалидирован",
+                newStrategy.getName(), tariffVersion));
+    }
+
+    public int getTariffVersion() { return tariffVersion; }
 
     @Override
     public String getName() {
@@ -30,36 +45,31 @@ public class DeliveryProxy implements DeliveryStrategy {
 
     @Override
     public boolean isAvailable(Order order) {
-        boolean available = realStrategy.isAvailable(order);
-        String orderInfo = (order == null) ? "null" : "#" + order.getId();
-        logs.add(String.format("[Проверка доступности] %s для заказа %s -> %s",
-                realStrategy.getName(), orderInfo, available ? "ДОСТУПНО" : "НЕДОСТУПНО"));
-        return available;
+        return realStrategy.isAvailable(order);
     }
 
     @Override
     public Price calculateCost(Order order) {
-        if (!isAvailable(order)) {
-            String msg = String.format("[Отказ] %s недоступна для заказа #%d",
-                    realStrategy.getName(), order != null ? order.getId() : -1);
-            logs.add(msg);
-            throw new IllegalStateException(msg);
+        if (!realStrategy.isAvailable(order)) {
+            logs.add(String.format("[Отказ] %s недоступна для заказа #%d",
+                    realStrategy.getName(), order != null ? order.getId() : -1));
+            throw new IllegalStateException(
+                    "Доставка недоступна: " + realStrategy.getName());
         }
 
         String cacheKey = buildCacheKey(order);
+        Price cachedPrice = cache.get(cacheKey);
 
-        if (cache.containsKey(cacheKey)) {
-            Price cachedPrice = cache.get(cacheKey);
-            logs.add(String.format("Стоимость %s для заказа #%d взята из кеша: %s",
+        if (cachedPrice != null) {
+            logs.add(String.format("[Кеш] %s для заказа #%d: %s",
                     realStrategy.getName(), order.getId(), cachedPrice));
             return new Price(cachedPrice.getValue());
         }
 
         Price calculatedPrice = realStrategy.calculateCost(order);
         cache.put(cacheKey, new Price(calculatedPrice.getValue()));
-        logs.add(String.format("Выполнен новый расчет %s для заказа #%d: %s",
+        logs.add(String.format("[Новый расчёт] %s для заказа #%d: %s",
                 realStrategy.getName(), order.getId(), calculatedPrice));
-
         return new Price(calculatedPrice.getValue());
     }
 
@@ -70,6 +80,7 @@ public class DeliveryProxy implements DeliveryStrategy {
 
     private String buildCacheKey(Order order) {
         return realStrategy.getClass().getSimpleName()
+                + "|tariff=" + tariffVersion
                 + "|order=" + order.getId()
                 + "|region=" + order.getRegion()
                 + "|weight=" + order.getTotalWeight().getValue()
@@ -82,6 +93,5 @@ public class DeliveryProxy implements DeliveryStrategy {
 
     public void clearCache() {
         cache.clear();
-        logs.add("Кеш очищен, Для стратегии " + realStrategy.getName());
     }
 }

@@ -7,6 +7,11 @@ public class GiftDiscount implements DiscountStrategy {
     private final Product giftProduct;
     private final int minOrderAmount;
 
+    @Override
+    public int getPriority() {
+        return 2;
+    }
+
     public GiftDiscount(Product giftProduct, int minOrderAmount) {
         if (giftProduct == null) {
             throw new IllegalArgumentException("Подарочный товар не может быть null");
@@ -31,5 +36,7 @@ public class GiftDiscount implements DiscountStrategy {
         if (order.getItemsSubtotal().getValue() >= minOrderAmount) {
             order.addGiftItem(giftProduct);
         }
+        else {
+        order.removeGiftItem(giftProduct.getId());
     }
 }

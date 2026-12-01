@@ -31,7 +31,7 @@ public class Main {
 
     public static void main(String[] args) {
 
-        // Заполняем склад
+        // Заполним склад
         Warehouse warehouse = new Warehouse(20);
         Product laptop = new Laptop("Ноутбук MacBook Pro", new Price(120_000), new Quantity(10), new Weight(2000));
         Product phone = new Smartphone("Смартфон Galaxy S24", new Price(70_000), new Quantity(15), new Weight(200));
@@ -154,5 +154,7 @@ public class Main {
 
         Order newVipOrder = orderManager.createOrder(vipCustomer, "Монако");
         System.out.println("Новый заказ успешно создан: " + newVipOrder.getId());
+
+
     }
 }

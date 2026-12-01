@@ -5,6 +5,11 @@ import order.Order;
 public class FreeDeliveryDiscount implements DiscountStrategy {
     private final int minOrderAmount;
 
+    @Override
+    public int getPriority() {
+        return 3;
+    }
+
     public FreeDeliveryDiscount(int minOrderAmount) {
         if (minOrderAmount < 0) {
             throw new IllegalArgumentException("Минимальная сумма заказа не может быть отрицательной");

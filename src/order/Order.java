@@ -8,7 +8,9 @@ import model.products.Product;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Iterator;
 
 public class Order {
     private static int nextOrderId = 1;
@@ -21,6 +23,7 @@ public class Order {
     private final List<OrderObserver> observers;
 
     private OrderStatus status;
+    private int paidAmount;
     private DeliveryStrategy deliveryStrategy;
 
     private int itemsDiscountAmount;
@@ -99,6 +102,35 @@ public class Order {
         items.add(new OrderItem(giftProduct, 1, true));
         itemsVersion++;
     }
+    public void removeGiftItem(int productId) {
+        Iterator<OrderItem> iterator = items.iterator();
+        while (iterator.hasNext()) {
+            OrderItem item = iterator.next();
+            if (item.isGift() && item.getProductId() == productId) {
+                iterator.remove();
+                itemsVersion++;
+                return;
+            }
+        }
+    }
+
+    public void removeItem(Product product) {
+        ensureModifiable();
+        if (product == null) {
+            throw new IllegalArgumentException("Товар не может быть null");
+        }
+        Iterator<OrderItem> iterator = items.iterator();
+        while (iterator.hasNext()) {
+            OrderItem item = iterator.next();
+            if (!item.isGift() && item.getProductId() == product.getId()) {
+                iterator.remove();
+                itemsVersion++;
+                recalculateDiscounts();
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Позиция не найдена в заказе: " + product.getName());
+    }
 
     public void applyDiscount(DiscountStrategy discount) {
         ensureModifiable();
@@ -115,10 +147,15 @@ public class Order {
     }
 
     public void recalculateDiscounts() {
+        if (status != OrderStatus.PENDING) {
+            return;
+        }
         this.itemsDiscountAmount = 0;
         this.freeDeliveryApplied = false;
         this.cashbackEarned = 0;
-        for (DiscountStrategy strategy : appliedDiscounts) {
+        List<DiscountStrategy> ordered = new ArrayList<>(appliedDiscounts);
+        ordered.sort(Comparator.comparingInt(DiscountStrategy::getPriority));
+        for (DiscountStrategy strategy : ordered) {
             strategy.apply(this);
         }
     }
@@ -158,6 +195,7 @@ public class Order {
         }
         OrderStatus old = this.status;
         this.status = OrderStatus.PAID;
+        this.paidAmount = getFinalTotal().getValue();
         notifyObservers(old, this.status);
     }
 
@@ -234,6 +272,7 @@ public class Order {
     public List<DiscountStrategy> getAppliedDiscounts() { return Collections.unmodifiableList(appliedDiscounts); }
     public DeliveryStrategy getDeliveryStrategy() { return deliveryStrategy; }
     public int getItemsVersion() { return itemsVersion; }
+    public int getPaidAmount() { return paidAmount; }
 
     public int getItemsDiscountAmount() { return itemsDiscountAmount; }
     public void addItemsDiscountAmount(int amount) {

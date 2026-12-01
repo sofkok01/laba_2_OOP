@@ -4,7 +4,7 @@ import model.attributes.Price;
 import order.Order;
 
 public class PostDelivery implements DeliveryStrategy {
-    private static final int MAX_WEIGHT_GRAMS = 10_000; // 10 кг
+    private static final int MAX_WEIGHT_KG = 10;
     private static final int COST = 200;
 
     @Override
@@ -17,7 +17,7 @@ public class PostDelivery implements DeliveryStrategy {
         if (order == null) {
             return false;
         }
-        return order.getTotalWeight().getValue() <= MAX_WEIGHT_GRAMS;
+        return order.getTotalWeight().getValue() <= MAX_WEIGHT_KG;
     }
 
     @Override

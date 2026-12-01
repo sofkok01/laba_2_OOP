@@ -21,6 +21,6 @@ public class Weight {
 
     @Override
     public String toString() {
-        return value + " кг";
+        return String.format("%.2f кг", value);
     }
 }

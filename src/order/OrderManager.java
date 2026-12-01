@@ -7,6 +7,7 @@ public class OrderManager implements OrderObserver {
 
     private final Map<Integer, Order> orders = new LinkedHashMap<>();
     private final Set<Integer> accountedPaidOrderIds = new HashSet<>();
+    private final Set<Integer> refundedOrderIds = new HashSet<>();
     private final Map<String, Integer> customerBonusAccounts = new HashMap<>();
     private final List<OrderEvent> eventHistory = new ArrayList<>();
     private int totalRevenue = 0;
@@ -57,6 +58,22 @@ public class OrderManager implements OrderObserver {
             Order order = orders.get(event.getOrderId());
             if (order != null && order.getCashbackEarned() > 0) {
                 customerBonusAccounts.merge(event.getCustomerId(), order.getCashbackEarned(), Integer::sum);
+            }
+        }
+
+        if (event.getNewStatus() == OrderStatus.CANCELLED
+                && !refundedOrderIds.contains(event.getOrderId())) {
+            Order order = orders.get(event.getOrderId());
+            //вычитаем только если заказ действительно был оплачен, отмена НЕоплаченного заказа статистику не меняет
+            if (order != null && accountedPaidOrderIds.remove(event.getOrderId())) {
+                refundedOrderIds.add(event.getOrderId());
+                totalRevenue -= order.getPaidAmount();
+
+                int cashback = order.getCashbackEarned();
+                if (cashback > 0) {
+                    //бонусы за возвращённый заказ сгорают
+                    customerBonusAccounts.merge(event.getCustomerId(), -cashback, Integer::sum);
+                }
             }
         }
     }
